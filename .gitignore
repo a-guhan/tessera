@@ -1,0 +1,4 @@
+/target/
+/result
+# Postgres's data from `nix run` or `nix run .#postgres`.
+/.tessera-pg/

@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tessera</title>
+<link rel="icon" href="/mark.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #fff7f3; --panel: #ffffff; --ink: #2b1d1a; --muted: #8a706a; --line: #f1d9d1;
+    --coral: #ff6f61; --coral-ink: #ffffff; --good: #1f9d6b; --warn: #d9822b; --bad: #d64545;
+    --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1b1413; --panel: #261c1a; --ink: #f6e9e5; --muted: #b39a93; --line: #3d2d2a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 16px; border-bottom: 2px solid var(--line); flex-wrap: wrap; }
+  .mark { display: block; margin-right: -6px; }
+  h1 { margin: 0; font: 700 22px var(--mono); letter-spacing: 1px; color: var(--coral); }
+  .tag { color: var(--muted); font-size: 13px; }
+  .me { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  input { font: inherit; padding: 6px 8px; border: 2px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--ink); width: 150px; }
+  button { font: 600 13px var(--mono); padding: 7px 10px; border: 2px solid var(--ink); border-radius: 4px; background: var(--panel); color: var(--ink); cursor: pointer; box-shadow: 2px 2px 0 var(--ink); }
+  button:active { transform: translate(2px, 2px); box-shadow: none; }
+  button.on { background: var(--coral); color: var(--coral-ink); }
+  main { display: grid; grid-template-columns: 1fr 320px; height: calc(100vh - 58px); }
+  #stage { position: relative; overflow: hidden; cursor: crosshair; background: repeating-conic-gradient(var(--line) 0 25%, transparent 0 50%) 0 0 / 16px 16px; }
+  #view { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+  #where { position: absolute; left: 12px; bottom: 12px; font: 12px var(--mono); background: var(--panel); padding: 4px 8px; border: 2px solid var(--line); border-radius: 4px; }
+  #toast { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); font: 12px var(--mono); background: var(--ink); color: var(--bg); padding: 6px 10px; border-radius: 4px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  aside { border-left: 2px solid var(--line); overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+  section { background: var(--panel); border: 2px solid var(--line); border-radius: 6px; padding: 10px; }
+  h2 { margin: 0 0 8px; font: 700 12px var(--mono); text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+  #palette { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+  #palette div { aspect-ratio: 1; border: 2px solid var(--line); border-radius: 3px; cursor: pointer; }
+  #palette div.picked { border-color: var(--ink); box-shadow: 0 0 0 2px var(--coral); }
+  #cool { height: 6px; background: var(--line); border-radius: 3px; margin-top: 8px; overflow: hidden; }
+  #cool div { height: 100%; width: 100%; background: var(--coral); }
+  .grid { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; font: 12px var(--mono); }
+  .grid span:nth-child(even) { text-align: right; font-weight: 700; }
+  .bar { display: flex; height: 10px; border-radius: 3px; overflow: hidden; background: var(--line); margin: 6px 0 10px; }
+  .bar div { height: 100%; }
+  .row { display: flex; gap: 8px; }
+  .row button { flex: 1; }
+  ol, ul { margin: 0; padding-left: 20px; font: 12px var(--mono); }
+  ul { list-style: none; padding: 0; }
+  li { padding: 1px 0; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 6px; border: 1px solid var(--line); }
+  .good { color: var(--good); } .bad { color: var(--bad); } .warn { color: var(--warn); }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; height: auto; } #stage { height: 70vh; } aside { border-left: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <img class="mark" src="/mark.svg" alt="" width="34" height="34">
+  <h1>TESSERA</h1>
+  <span class="tag">one shared wall · every read from memory · kept live by Streamgres</span>
+  <div class="me"><input id="name" maxlength="20" placeholder="your name"><span class="tag" id="total"></span></div>
+</header>
+<main>
+  <div id="stage"><canvas id="view"></canvas><div id="where">drag to pan · scroll to zoom</div><div id="toast"></div></div>
+  <aside>
+    <section>
+      <h2>Palette</h2>
+      <div id="palette"></div>
+      <div id="cool"><div></div></div>
+    </section>
+    <section>
+      <h2>X-ray</h2>
+      <div class="bar" id="bar"></div>
+      <div class="grid" id="xray"></div>
+      <div class="row" style="margin-top:10px">
+        <button id="bypass" title="Send every read straight to Postgres, like an app without Streamgres">Bypass</button>
+        <button id="chaos" title="Cut Streamgres's change feed; it reconnects on its own">Cut feed</button>
+      </div>
+    </section>
+    <section><h2>Top painters</h2><ol id="leaders"></ol></section>
+    <section><h2>Latest paints</h2><ul id="recent"></ul></section>
+  </aside>
+</main>
+<script>
+const PALETTE = ["#ffffff", "#c9c1bf", "#7d7270", "#2b1d1a", "#ff6f61", "#d64545", "#ff9f43", "#ffd166",
+                 "#a3d977", "#1f9d6b", "#2ec4b6", "#6ec6ff", "#3a6ee8", "#8e5cd9", "#ff8fc7", "#8d5a3b"];
+const $ = (id) => document.getElementById(id);
+const view = $("view"), ctx = view.getContext("2d");
+let cfg, wall, image, color = 4, scale = 3, ox = 0, oy = 0, coolUntil = 0, coolMs = 3000;
+const versions = new Map();
+
+// The name is kept in this browser only.
+const stored = (() => { try { return localStorage.getItem("tessera-name"); } catch { return null; } })();
+$("name").value = stored || "guest-" + Math.floor(Math.random() * 9000 + 1000);
+$("name").onchange = () => { try { localStorage.setItem("tessera-name", $("name").value); } catch {} };
+
+PALETTE.forEach((hex, i) => {
+  const swatch = document.createElement("div");
+  swatch.style.background = hex;
+  swatch.onclick = () => { color = i; drawPalette(); };
+  $("palette").appendChild(swatch);
+});
+function drawPalette() { [...$("palette").children].forEach((s, i) => s.classList.toggle("picked", i === color)); }
+
+function toast(text) {
+  $("toast").textContent = text; $("toast").style.opacity = 1;
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => $("toast").style.opacity = 0, 1800);
+}
+
+function rgb(i) { const h = PALETTE[i] || PALETTE[0]; return [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)); }
+
+function setPixel(x, y, c) {
+  const [r, g, b] = rgb(c), at = (y * cfg.size + x) * 4;
+  image.data.set([r, g, b, 255], at);
+}
+
+// Draws the whole wall at the current pan and zoom.
+function draw() {
+  const ratio = window.devicePixelRatio || 1, w = view.clientWidth, h = view.clientHeight;
+  if (view.width !== w * ratio || view.height !== h * ratio) { view.width = w * ratio; view.height = h * ratio; }
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  wall.getContext("2d").putImageData(image, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(wall, ox, oy, cfg.size * scale, cfg.size * scale);
+  if (hover && scale >= 4) { ctx.strokeStyle = PALETTE[color]; ctx.lineWidth = 2; ctx.strokeRect(ox + hover.x * scale, oy + hover.y * scale, scale, scale); }
+}
+
+function toWall(event) {
+  const box = view.getBoundingClientRect();
+  const x = Math.floor((event.clientX - box.left - ox) / scale), y = Math.floor((event.clientY - box.top - oy) / scale);
+  return x >= 0 && y >= 0 && x < cfg.size && y < cfg.size ? { x, y } : null;
+}
+
+// The chunks inside the visible part of the wall, each with the version this page has.
+function visibleChunks() {
+  const c = cfg.chunk, last = cfg.chunks_per_side - 1, clamp = (v) => Math.max(0, Math.min(last, v));
+  const x0 = clamp(Math.floor(-ox / scale / c)), x1 = clamp(Math.floor((view.clientWidth - ox) / scale / c));
+  const y0 = clamp(Math.floor(-oy / scale / c)), y1 = clamp(Math.floor((view.clientHeight - oy) / scale / c));
+  const ids = [];
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const id = y * cfg.chunks_per_side + x; ids.push(id + "." + (versions.get(id) || "")); }
+  return ids;
+}
+
+// Repaints a chunk from the server's list of its painted pixels.
+function applyChunk(chunk) {
+  const c = cfg.chunk, cx = (chunk.id % cfg.chunks_per_side) * c, cy = Math.floor(chunk.id / cfg.chunks_per_side) * c;
+  for (let i = 0; i < c * c; i++) setPixel(cx + i % c, cy + Math.floor(i / c), 0);
+  for (const [i, col] of chunk.pixels) setPixel(cx + i % c, cy + Math.floor(i / c), col);
+  versions.set(chunk.id, chunk.version);
+}
+
+async function json(path, body) {
+  const response = await fetch(path, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {});
+  return { status: response.status, body: await response.json().catch(() => ({})) };
+}
+
+async function pollChunks() {
+  try {
+    const { status, body } = await json("/api/chunks?ids=" + visibleChunks().join(","));
+    if (status === 200 && body.chunks.length) { body.chunks.forEach(applyChunk); draw(); }
+  } catch {}
+  setTimeout(pollChunks, 250);
+}
+
+async function paint(at) {
+  if (Date.now() < coolUntil) return toast("cooling down…");
+  const name = $("name").value.trim();
+  const { status, body } = await json("/api/paint", { name, x: at.x, y: at.y, color });
+  if (status === 200) { setPixel(at.x, at.y, color); draw(); coolUntil = Date.now() + body.wait_ms; coolMs = body.wait_ms; }
+  else if (status === 429) { coolUntil = Date.now() + body.wait_ms; coolMs = Math.max(coolMs, body.wait_ms); toast("wait " + (body.wait_ms / 1000).toFixed(1) + "s"); }
+  else toast(body.error || "could not paint");
+}
+
+function ago(ms) { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 60 ? s + "s" : Math.round(s / 60) + "m"; }
+function esc(text) { return String(text).replace(/[&<>"']/g, (ch) => "&#" + ch.charCodeAt(0) + ";"); }
+
+async function pollFeed() {
+  try {
+    const { status, body } = await json("/api/feed");
+    if (status === 200) {
+      $("total").textContent = body.total.toLocaleString() + " paints";
+      $("leaders").innerHTML = body.leaders.map((l) => `<li>${esc(l.name)} <b style="float:right">${l.paints}</b></li>`).join("");
+      $("recent").innerHTML = body.recent.map((r) => `<li><span class="dot" style="background:${PALETTE[r.color]}"></span>${esc(r.painter)} (${r.x},${r.y}) <span style="float:right;color:var(--muted)">${ago(r.at_ms)}</span></li>`).join("");
+    }
+  } catch {}
+  setTimeout(pollFeed, 1000);
+}
+
+let last = null;
+async function pollXray() {
+  try {
+    const { body: x } = await json("/api/xray"), now = performance.now(), r = x.reads;
+    const total = r.memory + r.postgres + r.direct + r.failed;
+    if (last) {
+      const secs = (now - last.at) / 1000, reads = (total - last.total) / secs;
+      const tx = x.postgres_transactions != null && last.tx != null ? (x.postgres_transactions - last.tx) / secs : null;
+      const d = (k) => r[k] - last.reads[k], sum = Math.max(1, d("memory") + d("postgres") + d("direct") + d("failed"));
+      $("bar").innerHTML = [["memory", "var(--good)"], ["postgres", "var(--warn)"], ["direct", "var(--coral)"], ["failed", "var(--bad)"]]
+        .map(([k, c]) => `<div title="${k}" style="width:${100 * d(k) / sum}%;background:${c}"></div>`).join("");
+      const us = (v) => v == null ? "–" : v < 1000 ? v + " µs" : (v / 1000).toFixed(1) + " ms";
+      const e = x.engine;
+      $("xray").innerHTML = [
+        ["engine", e.running ? '<span class="good">running</span>' : '<span class="bad">restarting</span>'],
+        ["reads / s", Math.round(reads).toLocaleString()],
+        ["from memory", Math.round(100 * d("memory") / sum) + "%"],
+        ["postgres tx / s", tx == null ? "–" : Math.round(tx).toLocaleString()],
+        ["streamgres p50 / p99", us(r.streamgres_us.p50) + " / " + us(r.streamgres_us.p99)],
+        ["direct p50 / p99", us(r.direct_us.p50) + " / " + us(r.direct_us.p99)],
+        ["lag", e.lag_ms == null ? "–" : e.lag_ms.toFixed(1) + " ms"],
+        ["live queries", e.queries],
+        ["engine restarts", e.restarts],
+      ].map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join("");
+      $("bypass").classList.toggle("on", x.bypass);
+    }
+    last = { at: now, total, reads: r, tx: x.postgres_transactions };
+  } catch {}
+  setTimeout(pollXray, 1000);
+}
+
+// Pan by dragging, paint by clicking, zoom by scrolling around the cursor.
+let drag = null, hover = null;
+view.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, ox, oy, moved: false }; view.setPointerCapture(e.pointerId); });
+view.addEventListener("pointermove", (e) => {
+  hover = toWall(e);
+  $("where").textContent = hover ? `(${hover.x}, ${hover.y}) · zoom ${scale}×` : "drag to pan · scroll to zoom";
+  if (drag) {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+    if (drag.moved) { ox = drag.ox + dx; oy = drag.oy + dy; }
+  }
+  draw();
+});
+view.addEventListener("pointerup", (e) => { if (drag && !drag.moved) { const at = toWall(e); if (at) paint(at); } drag = null; });
+view.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const box = view.getBoundingClientRect(), mx = e.clientX - box.left, my = e.clientY - box.top;
+  const next = Math.max(1, Math.min(40, scale * (e.deltaY < 0 ? 1.25 : 0.8)));
+  const rounded = Math.round(next) === scale ? scale + (e.deltaY < 0 ? 1 : -1) : Math.round(next);
+  const s = Math.max(1, Math.min(40, rounded));
+  ox = mx - (mx - ox) * s / scale; oy = my - (my - oy) * s / scale; scale = s; draw();
+}, { passive: false });
+window.addEventListener("resize", draw);
+
+$("bypass").onclick = async () => { const on = !$("bypass").classList.contains("on"); await json("/api/bypass", { on }); $("bypass").classList.toggle("on", on); toast(on ? "reads now go straight to Postgres" : "reads go through Streamgres again"); };
+$("chaos").onclick = async () => { const { body } = await json("/api/chaos", {}); toast(body.cut != null ? `cut ${body.cut} replication connection(s)` : body.error); };
+
+setInterval(() => {
+  const left = Math.max(0, coolUntil - Date.now());
+  $("cool").firstElementChild.style.width = (100 * (1 - left / coolMs)) + "%";
+}, 100);
+
+(async () => {
+  cfg = (await json("/api/config")).body;
+  coolMs = cfg.cooldown_ms;
+  wall = document.createElement("canvas"); wall.width = wall.height = cfg.size;
+  image = new ImageData(cfg.size, cfg.size);
+  for (let i = 0; i < cfg.size * cfg.size; i++) image.data.set([255, 255, 255, 255], i * 4);
+  scale = Math.max(1, Math.floor(Math.min(view.clientWidth, view.clientHeight) / cfg.size));
+  ox = (view.clientWidth - cfg.size * scale) / 2; oy = (view.clientHeight - cfg.size * scale) / 2;
+  drawPalette(); draw(); pollChunks(); pollFeed(); pollXray();
+})();
+</script>
+</body>
+</html>
