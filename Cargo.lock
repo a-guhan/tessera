@@ -1214,9 +1214,9 @@ checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 
 [[package]]
 name = "streamgres"
-version = "0.1.0"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a0dfb5b9854d2b74693308ea6c7ed59e56a82826d1dd4d7607912462e3e3b560"
+checksum = "ffdc3755ede1176fb76b1f63f467c9407a782a6ed9f2d0622e467c1eb433b272"
 dependencies = [
  "arc-swap",
  "bytes",

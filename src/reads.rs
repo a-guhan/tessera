@@ -167,7 +167,7 @@ impl Reader {
             query = query.bind(value);
         }
         // The wall is small, so its queries stay in memory for good.
-        let (rows, trace) = self.sg.load_and_sync(query).ttl(Ttl::Forever).with_trace().await;
+        let (rows, trace) = self.sg.load_live(query).ttl(Ttl::Forever).with_trace().await;
         let source = match trace.served {
             Served::Memory => Source::Memory,
             Served::Postgres => Source::Postgres,

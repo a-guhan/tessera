@@ -18,7 +18,7 @@ path = "src/bin/swarm.rs"
 
 [dependencies]
 # The published crate from crates.io, not a path dependency.
-streamgres = "0.1.0"
+streamgres = "0.1.2"
 axum = "0.8"
 tokio = { version = "1", features = ["full"] }
 tokio-postgres = "0.7"
